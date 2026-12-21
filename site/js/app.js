@@ -140,7 +140,8 @@ async function renderRec() {
       ${alt && alt !== profile ? `<p>${t("infeasible_alt")}</p>` : ""}
     </div>`;
   } else {
-    const entries = Object.entries(weights);
+    // Bobot di bawah 0,05% adalah sisa numerik solver; tidak ditampilkan.
+    const entries = Object.entries(weights).filter(([, w]) => w >= 0.0005);
     const stocks = entries.filter(([a]) => a !== "Kas" && a !== "Emas").sort((a, b) => b[1] - a[1]);
     const defensive = entries.filter(([a]) => a === "Kas" || a === "Emas").sort((a, b) => b[1] - a[1]);
     const row = ([a, w], def) => `<li>
