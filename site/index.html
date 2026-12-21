@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rezim LQ45: rekomendasi portofolio dari DTW</title>
+<meta name="description" content="Coba model klasterisasi rezim saham LQ45 dengan DTW multivariat dan optimasi portofolio per profil risiko.">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // Tema dipasang sebelum CSS dirender agar tidak berkedip.
+  (function () {
+    var t = localStorage.getItem("theme");
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+    var l = localStorage.getItem("lang");
+    if (l) document.documentElement.lang = l;
+  })();
+</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Langsung ke isi</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="#rekomendasi">
+      <svg class="brand-path" viewBox="0 0 63 20" width="63" height="20" aria-hidden="true"><polyline id="brand-line" fill="none" stroke="currentColor" stroke-width="1.6" points="0,10 63,10"/></svg>
+      <span>Rezim LQ45</span>
+    </a>
+    <nav aria-label="Utama" data-i18n-aria="nav_label">
+      <ul class="nav">
+        <li><a href="#rekomendasi" data-i18n="nav_rec">Rekomendasi</a></li>
+        <li><a href="#rezim" data-i18n="nav_regime">Rezim saham</a></li>
+        <li><a href="#backtest" data-i18n="nav_backtest">Uji 2026</a></li>
+        <li><a href="#metode" data-i18n="nav_method">Metode</a></li>
+      </ul>
+    </nav>
+    <div class="toggles">
+      <button type="button" id="lang-btn" class="ghost" aria-label="Ganti bahasa">EN</button>
+      <button type="button" id="theme-btn" class="ghost" aria-label="Ganti tema" data-i18n-aria="theme_label">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2a8 8 0 1 0 0 16V2z" fill="currentColor"/><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+
+  <!-- ===================== Rekomendasi ===================== -->
+  <section id="rekomendasi" class="view" aria-labelledby="h-rec">
+    <div class="intro">
+      <h1 id="h-rec" data-i18n="rec_title">Berapa porsi saham, kas, dan emas untuk kuartal ini?</h1>
+      <p class="lede" data-i18n="rec_lede">Model membaca pola harga dan volume 63 sesi terakhir setiap saham LQ45, mengelompokkannya ke rezim Bullish, Sideways, atau Bearish, lalu menyusun bobot sesuai profil risiko Anda.</p>
+    </div>
+
+    <form id="rec-form" class="rec-form" novalidate>
+      <div class="field">
+        <label for="date-select" data-i18n="f_date">Tanggal evaluasi</label>
+        <select id="date-select" name="date"></select>
+        <p class="hint" id="date-hint"></p>
+      </div>
+
+      <fieldset class="field profiles">
+        <legend data-i18n="f_profile">Profil risiko</legend>
+        <div class="profile-options">
+          <label class="profile"><input type="radio" name="profile" value="Conservative" checked><span class="p-name" data-i18n="p_cons">Konservatif</span><span class="p-desc" data-i18n="p_cons_d">Membatasi kerugian besar. Minimal 30 sampai 50% di kas dan emas.</span></label>
+          <label class="profile"><input type="radio" name="profile" value="Balanced"><span class="p-name" data-i18n="p_bal">Seimbang</span><span class="p-desc" data-i18n="p_bal_d">Mean–Variance. Kas dan emas 10 sampai 30%.</span></label>
+          <label class="profile"><input type="radio" name="profile" value="Aggressive"><span class="p-name" data-i18n="p_agg">Agresif</span><span class="p-desc" data-i18n="p_agg_d">Memaksimalkan proyeksi return. Kas dan emas paling banyak 10%.</span></label>
+        </div>
+        <button type="button" class="link-btn" id="quiz-open" data-i18n="quiz_open">Belum tahu profil Anda? Jawab 5 pertanyaan</button>
+      </fieldset>
+
+      <div class="field">
+        <label for="capital" data-i18n="f_capital">Modal (Rp)</label>
+        <input id="capital" name="capital" inputmode="numeric" autocomplete="off" value="10.000.000" aria-describedby="capital-err">
+        <p class="error" id="capital-err" hidden data-i18n="capital_err">Isi modal minimal Rp100.000.</p>
+      </div>
+
+      <button type="submit" class="primary" data-i18n="f_submit">Hitung alokasi</button>
+    </form>
+
+    <div id="rec-result" class="rec-result" aria-live="polite"></div>
+  </section>
+
+  <!-- ===================== Rezim ===================== -->
+  <section id="rezim" class="view" aria-labelledby="h-reg" hidden>
+    <h2 id="h-reg" data-i18n="reg_title">Rezim setiap saham</h2>
+    <p class="lede" id="reg-lede"></p>
+    <div class="toolbar">
+      <div class="field inline">
+        <label for="reg-date" data-i18n="f_date">Tanggal evaluasi</label>
+        <select id="reg-date"></select>
+      </div>
+      <div class="chips" role="group" data-i18n-aria="filter_label" aria-label="Saring rezim">
+        <button type="button" class="chip" aria-pressed="true" data-filter="all" data-i18n="all">Semua</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="Bullish">Bullish</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="Sideways">Sideways</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="Bearish">Bearish</button>
+      </div>
+      <div class="field inline">
+        <label for="reg-search" data-i18n="search">Cari ticker</label>
+        <input id="reg-search" type="search" autocomplete="off" placeholder="BBCA">
+      </div>
+    </div>
+    <div class="regime-summary" id="reg-summary"></div>
+    <div class="table-scroll">
+      <table class="data" id="reg-table">
+        <caption class="sr" data-i18n="reg_caption">Rezim, proyeksi, dan peluang rezim per saham</caption>
+        <thead><tr>
+          <th scope="col"><button type="button" class="sort" data-key="ticker">Ticker</button></th>
+          <th scope="col" data-i18n="c_path">63 sesi terakhir</th>
+          <th scope="col"><button type="button" class="sort" data-key="rezim" data-i18n="c_regime">Rezim</button></th>
+          <th scope="col" class="num"><button type="button" class="sort" data-key="proyeksi" data-i18n="c_proj">Proyeksi 63 sesi</button></th>
+          <th scope="col" class="num"><button type="button" class="sort" data-key="asr">ASR</button></th>
+          <th scope="col" data-i18n="c_prob">Peluang rezim berikutnya</th>
+          <th scope="col" class="num realized-col"><button type="button" class="sort" data-key="realisasi" data-i18n="c_real">Realisasi</button></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== Backtest ===================== -->
+  <section id="backtest" class="view" aria-labelledby="h-bt" hidden>
+    <h2 id="h-bt" data-i18n="bt_title">Uji out-of-sample 2026</h2>
+    <p class="lede" id="bt-lede"></p>
+    <figure class="chart-fig">
+      <div id="bt-chart" class="chart" role="img"></div>
+      <figcaption id="bt-legend" class="legend"></figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table class="data" id="bt-table">
+        <caption data-i18n="bt_caption">Kinerja sejak sesi pertama 2026, bobot disesuaikan setiap 63 sesi</caption>
+        <thead><tr>
+          <th scope="col" data-i18n="c_strategy">Strategi</th>
+          <th scope="col" class="num">Return</th>
+          <th scope="col" class="num">Max drawdown</th>
+          <th scope="col" class="num" data-i18n="c_cvar">CVaR harian 95%</th>
+          <th scope="col" class="num">Sharpe</th>
+          <th scope="col" class="num">Sortino</th>
+          <th scope="col" class="num">STARR</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note" data-i18n="bt_note">Rasio dihitung dari return harian di atas BI-Rate. Tanpa biaya transaksi, sesuai ruang lingkup penelitian.</p>
+
+    <h3 data-i18n="q_title">Kualitas klaster dan akurasi proyeksi per tanggal</h3>
+    <div class="table-scroll">
+      <table class="data" id="q-table">
+        <caption data-i18n="q_caption">Silhouette lebih tinggi dan Davies–Bouldin lebih rendah berarti klaster lebih terpisah. Dihitung dengan jarak DTW.</caption>
+        <thead><tr>
+          <th scope="col" data-i18n="f_date">Tanggal evaluasi</th>
+          <th scope="col" data-i18n="c_kind">Jenis</th>
+          <th scope="col" class="num">Silhouette DTW</th>
+          <th scope="col" class="num">Silhouette Euclidean</th>
+          <th scope="col" class="num">DB DTW</th>
+          <th scope="col" class="num">DB Euclidean</th>
+          <th scope="col" class="num">MAE</th>
+          <th scope="col" class="num">Brier</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== Metode ===================== -->
+  <section id="metode" class="view" aria-labelledby="h-me" hidden>
+    <h2 id="h-me" data-i18n="me_title">Cara model bekerja</h2>
+    <ol class="steps">
+      <li><h3 data-i18n="me_s1">Lintasan 63 sesi</h3><p data-i18n="me_s1d">Untuk setiap saham anggota LQ45 pada tanggal evaluasi, model mengambil cumulative return dan relative volume (volume dibagi rata-rata 20 sesi) selama 63 sesi terakhir. Kedua kanal distandardisasi dengan statistik 2020–2024 dan diberi bobot sama.</p></li>
+      <li><h3 data-i18n="me_s2">Klaster rezim dengan DTW</h3><p data-i18n="me_s2d">K-Means dengan jarak Dynamic Time Warping multivariat (pergeseran maksimal 5 sesi, pusat diperbarui dengan DBA) membagi lintasan ke 3 klaster. Setiap pusat diberi label Bullish, Sideways, atau Bearish dari return akhir, kemiringan tren, dan volume saat harga naik.</p></li>
+      <li><h3 data-i18n="me_s3">Proyeksi dari analog historis</h3><p data-i18n="me_s3d">DTW k-NN mencari lintasan masa lalu yang paling mirip dan sudah selesai 63 sesinya sebelum tanggal evaluasi. Rata-rata return analog (berbobot jarak) menjadi proyeksi, dan sebarannya menghasilkan Analog Sharpe Ratio (ASR).</p></li>
+      <li><h3 data-i18n="me_s4">Optimasi per profil</h3><p data-i18n="me_s4d">Kandidat adalah saham Bullish dengan proyeksi di atas imbal hasil kas. Agresif memaksimalkan proyeksi return, Seimbang memakai Mean–Variance (λ = 3), Konservatif meminimalkan CVaR 95%. Semua long-only dengan batas bobot per saham dan batas kas + emas.</p></li>
+    </ol>
+    <p data-i18n="me_empty">Jika tidak ada saham yang lolos, profil Agresif dan Seimbang tidak bisa dibentuk karena batas kas + emasnya. Sesuai aturan backtest di notebook, dana periode itu diparkir di kas.</p>
+
+    <h3 data-i18n="me_params">Parameter dan data saat ini</h3>
+    <dl class="facts" id="facts"></dl>
+
+    <h3 data-i18n="me_latency">Latensi inferensi</h3>
+    <p data-i18n="me_latency_d">Waktu komputasi diukur saat data dibangun di server, per tanggal evaluasi. Di browser, web hanya membaca hasilnya.</p>
+    <div class="table-scroll">
+      <table class="data" id="lat-table">
+        <thead><tr>
+          <th scope="col" data-i18n="f_date">Tanggal evaluasi</th>
+          <th scope="col" class="num" data-i18n="c_l1">Klaster + k-NN</th>
+          <th scope="col" class="num" data-i18n="c_l2">Proyeksi</th>
+          <th scope="col" class="num" data-i18n="c_l3">Optimasi 5 strategi</th>
+          <th scope="col" class="num">Total</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note" id="train-latency"></p>
+
+    <h3 data-i18n="me_limits">Batasan yang perlu diketahui</h3>
+    <ul class="plain" id="limits">
+      <li data-i18n="lim1">Data harga dari Yahoo Finance. Beberapa ticker tidak tersedia di sana dan dilewati.</li>
+      <li data-i18n="lim2">Daftar anggota LQ45 setelah Februari 2026 disusun dari sumber sekunder dan masih perlu dicocokkan dengan pengumuman BEI.</li>
+      <li data-i18n="lim3">Proyeksi berasal dari pola masa lalu. Hasil uji tidak menjamin hasil kuartal berikutnya.</li>
+    </ul>
+    <p class="disclaimer" data-i18n="disclaimer">Web ini adalah prototipe penelitian skripsi Data Science BINUS, bukan saran investasi.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-row">
+    <p data-i18n="footer_team">Hillal Hariyono, Werren Edbert Hartawan, Kenneth Flynn Gunawan. Data Science, Universitas Bina Nusantara.</p>
+    <p id="updated"></p>
+  </div>
+</footer>
+
+<dialog id="quiz" aria-labelledby="quiz-title">
+  <form method="dialog" id="quiz-form">
+    <h2 id="quiz-title" data-i18n="quiz_title">Cari profil risiko Anda</h2>
+    <p class="hint" data-i18n="quiz_hint">Panduan sederhana berbasis skor, bukan instrumen yang sudah divalidasi.</p>
+    <div id="quiz-body"></div>
+    <p class="error" id="quiz-err" hidden data-i18n="quiz_err">Jawab kelima pertanyaan dulu.</p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="quiz-cancel" data-i18n="cancel">Batal</button>
+      <button type="submit" class="primary" id="quiz-submit" value="ok" data-i18n="quiz_use">Pakai hasil ini</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="stock" aria-labelledby="stock-title">
+  <div class="dialog-head">
+    <h2 id="stock-title">Ticker</h2>
+    <button type="button" class="ghost close" id="stock-close" aria-label="Tutup" data-i18n-aria="close">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6"/></svg>
+    </button>
+  </div>
+  <div id="stock-body"></div>
+</dialog>
+</body>
+</html>

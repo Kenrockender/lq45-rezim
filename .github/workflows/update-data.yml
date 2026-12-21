@@ -1,0 +1,31 @@
+name: Perbarui data model
+
+on:
+  schedule:
+    # 11:00 UTC = 18:00 WIB, setelah BEI tutup, Senin sampai Jumat
+    - cron: "0 11 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r pipeline/requirements.txt
+      - run: python pipeline/build.py
+      - name: Commit data baru
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add site/data
+          if git diff --cached --quiet; then echo "Tidak ada perubahan"; exit 0; fi
+          git commit -m "data: perbarui hasil model $(date -u +%Y-%m-%d)"
+          git push
