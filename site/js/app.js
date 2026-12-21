@@ -1,9 +1,10 @@
 import { t, applyStatic, setLang, getLang, locale } from "./i18n.js";
 import { sparkline, lineChart } from "./charts.js";
+import { initSus, rerenderSus } from "./sus.js";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-const VIEWS = ["rekomendasi", "rezim", "backtest", "metode"];
+const VIEWS = ["rekomendasi", "rezim", "backtest", "metode", "uat"];
 const PROFILES = ["Aggressive", "Balanced", "Conservative"];
 const STRATEGIES = ["Aggressive", "Balanced", "Conservative", "Equal Weight", "Mean–Variance"];
 
@@ -384,6 +385,7 @@ function rerenderAll() {
   applyStatic();
   $("#lang-btn").textContent = t("lang_btn");
   $("#lang-btn").setAttribute("aria-label", t("lang_label"));
+  rerenderSus();
   if (!state.meta) return;
   fillDateSelects();
   $("#updated").textContent = t("updated", fmtDate(state.meta.data_akhir), new Date(state.meta.dibuat).toLocaleDateString(locale()));
@@ -460,6 +462,8 @@ function bind() {
 async function init() {
   applyStatic();
   bind();
+  // Kuesioner tidak butuh data model, jadi tetap bisa dipakai walau data gagal dimuat.
+  initSus();
   route();
   showStatus(t("loading"));
   try {

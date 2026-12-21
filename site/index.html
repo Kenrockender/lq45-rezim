@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rezim LQ45: rekomendasi portofolio dari DTW</title>
 <meta name="description" content="Coba model klasterisasi rezim saham LQ45 dengan DTW multivariat dan optimasi portofolio per profil risiko.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 <script>
   // Tema dipasang sebelum CSS dirender agar tidak berkedip.
@@ -32,6 +33,7 @@
         <li><a href="#rezim" data-i18n="nav_regime">Rezim saham</a></li>
         <li><a href="#backtest" data-i18n="nav_backtest">Uji 2026</a></li>
         <li><a href="#metode" data-i18n="nav_method">Metode</a></li>
+        <li><a href="#uat" data-i18n="nav_uat">Kuesioner</a></li>
       </ul>
     </nav>
     <div class="toggles">
@@ -201,6 +203,69 @@
       <li data-i18n="lim3">Proyeksi berasal dari pola masa lalu. Hasil uji tidak menjamin hasil kuartal berikutnya.</li>
     </ul>
     <p class="disclaimer" data-i18n="disclaimer">Web ini adalah prototipe penelitian skripsi Data Science BINUS, bukan saran investasi.</p>
+  </section>
+
+  <!-- ===================== Kuesioner SUS ===================== -->
+  <section id="uat" class="view" aria-labelledby="h-uat" hidden>
+    <h2 id="h-uat" data-i18n="uat_title">Kuesioner kegunaan (SUS)</h2>
+    <p class="lede" data-i18n="uat_lede">Setelah mencoba halaman Rekomendasi dan Rezim saham, beri penilaian untuk 10 pernyataan berikut. Butuh sekitar 2 menit.</p>
+    <p class="note" data-i18n="uat_source">System Usability Scale (Brooke, 1996). Pernyataan Bahasa Indonesia mengikuti adaptasi Sharfina dan Santoso (2016).</p>
+
+    <form id="sus-form" class="sus-form" novalidate>
+      <div class="sus-who">
+        <div class="field">
+          <label for="sus-name" data-i18n="uat_name">Nama atau kode responden (opsional)</label>
+          <input id="sus-name" name="name" type="text" autocomplete="off" maxlength="60">
+        </div>
+        <div class="field">
+          <label for="sus-role" data-i18n="uat_role">Peran</label>
+          <select id="sus-role" name="role">
+            <option value="investor" data-i18n="role_investor">Investor ritel</option>
+            <option value="dosen" data-i18n="role_lecturer">Dosen atau penguji</option>
+            <option value="mahasiswa" data-i18n="role_student">Mahasiswa</option>
+            <option value="lainnya" data-i18n="role_other">Lainnya</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="sus-scale-note" aria-hidden="true"><span data-i18n="uat_scale_1">1 = Sangat tidak setuju</span><span data-i18n="uat_scale_5">5 = Sangat setuju</span></p>
+      <ol class="sus-items" id="sus-items"></ol>
+
+      <div class="field">
+        <label for="sus-comment" data-i18n="uat_comment">Saran atau kendala (opsional)</label>
+        <textarea id="sus-comment" name="comment" rows="3" maxlength="1000"></textarea>
+      </div>
+
+      <p class="error" id="sus-err" hidden></p>
+      <div class="sus-actions">
+        <button type="submit" class="primary" data-i18n="uat_submit">Simpan jawaban</button>
+        <button type="reset" class="ghost" data-i18n="uat_reset">Kosongkan formulir</button>
+      </div>
+    </form>
+
+    <div id="sus-result" class="sus-result" aria-live="polite"></div>
+
+    <h3 data-i18n="uat_saved">Jawaban tersimpan di perangkat ini</h3>
+    <p class="note" data-i18n="uat_saved_note">Web ini tidak punya server, jadi jawaban hanya tersimpan di browser perangkat ini. Pakai satu laptop untuk sesi UAT, lalu unduh CSV untuk diolah di Excel.</p>
+    <div id="sus-summary"></div>
+    <div class="table-scroll">
+      <table class="data" id="sus-table">
+        <caption class="sr" data-i18n="uat_saved">Jawaban tersimpan di perangkat ini</caption>
+        <thead><tr>
+          <th scope="col">#</th>
+          <th scope="col" data-i18n="uat_col_time">Waktu</th>
+          <th scope="col" data-i18n="uat_col_who">Responden</th>
+          <th scope="col" data-i18n="uat_role">Peran</th>
+          <th scope="col" class="num" data-i18n="uat_col_score">Skor SUS</th>
+          <th scope="col"><span class="sr" data-i18n="uat_col_action">Aksi</span></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="sus-actions">
+      <button type="button" class="ghost" id="sus-csv" data-i18n="uat_csv">Unduh CSV</button>
+      <button type="button" class="ghost" id="sus-clear" data-i18n="uat_clear">Hapus semua jawaban</button>
+    </div>
   </section>
 </main>
 
