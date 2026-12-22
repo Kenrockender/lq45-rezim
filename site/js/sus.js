@@ -1,4 +1,5 @@
 import { getLang, locale } from "./i18n.js";
+import { SHEETS_URL } from "./config.js";
 
 const $ = (s) => document.querySelector(s);
 const KEY = "sus-responses";
@@ -48,7 +49,14 @@ const TXT = {
     above: "Di atas rata-rata acuan 68 (Sauro, 2011).",
     below: "Di bawah rata-rata acuan 68 (Sauro, 2011).",
     avg: "rata-rata 68",
-    thanks: "Jawaban tersimpan. Terima kasih.",
+    thanks: "Terima kasih.",
+    consent: "Jawaban dipakai untuk evaluasi skripsi dan dikirim ke tim peneliti. Isi kode (misalnya R01) jika tidak ingin menulis nama.",
+    send_local: "Jawaban tersimpan di perangkat ini.",
+    send_sending: "Mengirim jawaban ke tim…",
+    send_sent: "Jawaban sudah terkirim ke tim.",
+    send_queued: "Belum terkirim karena koneksi. Jawaban disimpan di perangkat dan dikirim ulang otomatis.",
+    send_failed: "Jawaban gagal dikirim dan browser ini tidak bisa menyimpannya. Coba lagi nanti.",
+    st_sent: "Terkirim", st_pending: "Belum terkirim", st_col: "Ke Google Sheets",
     next: "Isi untuk responden berikutnya",
     empty: "Belum ada jawaban di perangkat ini.",
     summary: (n) => `rata-rata skor SUS dari ${n} responden`,
@@ -73,7 +81,14 @@ const TXT = {
     above: "Above the reference average of 68 (Sauro, 2011).",
     below: "Below the reference average of 68 (Sauro, 2011).",
     avg: "average 68",
-    thanks: "Answer saved. Thank you.",
+    thanks: "Thank you.",
+    consent: "Answers are used for the thesis evaluation and sent to the research team. Enter a code (for example R01) if you prefer not to write your name.",
+    send_local: "Answer saved on this device.",
+    send_sending: "Sending your answer to the team…",
+    send_sent: "Your answer has been sent to the team.",
+    send_queued: "Not sent yet because of the connection. It is saved on this device and will be resent automatically.",
+    send_failed: "The answer could not be sent and this browser cannot store it. Please try again later.",
+    st_sent: "Sent", st_pending: "Not sent", st_col: "To Google Sheets",
     next: "Start for the next respondent",
     empty: "No answers on this device yet.",
     summary: (n) => `mean SUS score from ${n} respondents`,
@@ -91,7 +106,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const fmt = (v) => v.toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 // step: 0..9 = pertanyaan, 10 = data responden, 11 = hasil
-const s = { step: 0, answers: Array(N).fill(0), name: "", role: "investor", comment: "", score: null };
+const s = { step: 0, answers: Array(N).fill(0), name: "", role: "investor", comment: "", score: null, sendState: "" };
 let advanceTimer;
 
 export function susScore(answers) {
@@ -128,6 +143,8 @@ function stageHTML() {
         </select></div>
       </div>
       <div class="field"><label for="sus-comment">${t.comment}</label><textarea id="sus-comment" rows="3" maxlength="1000">${esc(s.comment)}</textarea></div>
+      <div class="hp" aria-hidden="true"><label for="sus-website">Website</label><input id="sus-website" type="text" tabindex="-1" autocomplete="off"></div>
+      <p class="note">${t.consent}</p>
       <p class="error" id="sus-err" hidden></p>
       <div><button type="submit" class="primary">${t.save}</button></div>
     </form>`;
@@ -142,7 +159,7 @@ function stageHTML() {
       <span class="ticks" aria-hidden="true"><span>0</span><span>50</span><span>100</span></span>
     </div>
     <p>${above ? t.above : t.below}</p>
-    <p class="note">${t.thanks}</p>
+    <p class="note">${t.thanks} <span id="sus-send-note" aria-live="polite">${t[`send_${s.sendState}`] || ""}</span></p>
     <button type="button" class="primary" id="sus-again">${t.next}</button>
   </div>`;
 }
@@ -231,19 +248,74 @@ function submit(e) {
   if (missing >= 0) { go(missing, -1); return; }
   s.score = susScore(s.answers);
   const record = {
-    time: new Date().toISOString(), name: s.name.trim(), role: s.role,
-    answers: [...s.answers], score: s.score, comment: s.comment.trim(),
+    id: newId(), time: new Date().toISOString(), name: s.name.trim(), role: s.role,
+    answers: [...s.answers], score: s.score, comment: s.comment.trim(), lang: getLang(),
+    sent: false,
   };
+  const website = $("#sus-website")?.value || "";
+  let storedLocally = true;
   try {
     save([...load(), record]);
   } catch {
+    storedLocally = false;
+  }
+  if (!storedLocally && !SHEETS_URL) {
     const err = $("#sus-err");
     err.textContent = tx().storage_err;
     err.hidden = false;
     return;
   }
+  s.sendState = SHEETS_URL ? "sending" : "local";
   renderSaved();
   go(N + 1, 1);
+  if (SHEETS_URL) {
+    send(record, website).then((ok) => {
+      if (ok && storedLocally) markSent(record.id);
+      s.sendState = ok ? "sent" : storedLocally ? "queued" : "failed";
+      updateSendNote();
+      renderSaved();
+    });
+  }
+}
+
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// Body dikirim sebagai text/plain supaya browser tidak mengirim preflight CORS ke Apps Script.
+async function send(record, website = "") {
+  try {
+    const res = await fetch(SHEETS_URL, {
+      method: "POST",
+      body: JSON.stringify({ ...record, sent: undefined, website }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data.ok === true;
+  } catch {
+    return false;
+  }
+}
+
+function markSent(id) {
+  const list = load();
+  const r = list.find((x) => x.id === id);
+  if (r) { r.sent = true; save(list); }
+}
+
+// Jawaban yang belum terkirim (misalnya karena offline) dikirim ulang saat halaman dibuka.
+async function retryPending() {
+  if (!SHEETS_URL) return;
+  for (const r of load().filter((x) => x.id && !x.sent)) {
+    if (await send(r)) markSent(r.id);
+  }
+  renderSaved();
+}
+
+function updateSendNote() {
+  const note = $("#sus-send-note");
+  if (note) note.textContent = tx()[`send_${s.sendState}`] || "";
 }
 
 function restart() {
@@ -256,6 +328,8 @@ function restart() {
 function renderSaved() {
   const list = load();
   const t = tx();
+  const sc = $("#sus-status-col");
+  if (sc) sc.textContent = t.st_col;
   const tbody = $("#sus-table tbody");
   $("#sus-csv").disabled = !list.length;
   $("#sus-clear").disabled = !list.length;
@@ -274,6 +348,7 @@ function renderSaved() {
     <td>${esc(r.name || t.anon)}</td>
     <td>${esc(t.roles[r.role] || r.role)}</td>
     <td class="num">${fmt(r.score)}</td>
+    ${SHEETS_URL ? `<td>${r.sent ? t.st_sent : t.st_pending}</td>` : ""}
     <td><button type="button" class="ghost sus-del" data-i="${i}" aria-label="${esc(t.del(i + 1))}">
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6"/></svg></button></td>
   </tr>`).join("");
@@ -341,6 +416,13 @@ export function initSus() {
     renderSaved();
   });
 
+  if (SHEETS_URL) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.id = "sus-status-col";
+    $("#sus-table thead tr").insertBefore(th, $("#sus-table thead th:last-child"));
+  }
   go(0, 0, false);
   renderSaved();
+  retryPending();
 }

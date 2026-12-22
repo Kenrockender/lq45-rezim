@@ -9,6 +9,7 @@ const EN = {
   nav_method: "Method",
   nav_uat: "Questionnaire",
   theme_label: "Switch theme",
+  menu_open: "Open menu",
   rec_title: "How much in stocks, cash, and gold this quarter?",
   rec_lede: "The model reads the last 63 sessions of price and volume for every LQ45 stock, groups each one into a Bullish, Sideways, or Bearish regime, then builds weights for your risk profile.",
   f_date: "Evaluation date",

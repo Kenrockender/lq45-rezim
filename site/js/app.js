@@ -607,6 +607,23 @@ function bind() {
     setProfile(p);
   });
 
+  // Menu hamburger (layar sempit)
+  const menuBtn = $("#menu-btn");
+  const nav = $("#site-nav");
+  const setMenu = (open, returnFocus = false) => {
+    nav.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    if (open) nav.querySelector("a")?.focus({ preventScroll: true });
+    else if (returnFocus) menuBtn.focus();
+  };
+  menuBtn.addEventListener("click", () => setMenu(!nav.classList.contains("open")));
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && nav.classList.contains("open")) setMenu(false, true); });
+  document.addEventListener("click", (e) => {
+    if (nav.classList.contains("open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+  });
+  matchMedia("(min-width: 861px)").addEventListener("change", (e) => { if (e.matches) setMenu(false); });
+
   $("#lang-btn").addEventListener("click", () => { setLang(getLang() === "en" ? "id" : "en"); rerenderAll(); });
   $("#theme-btn").addEventListener("click", () => {
     const dark = document.documentElement.dataset.theme
