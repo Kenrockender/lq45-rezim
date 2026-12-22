@@ -81,7 +81,7 @@
       </div>
 
       <div class="hero-result card reveal" style="--i:2" id="rec-result" aria-live="polite">
-        <p class="loading" data-i18n="loading_static">Memuat hasil model…</p>
+        <p class="loading" data-i18n="loading_static">Memuat hasil modelâ€¦</p>
       </div>
     </div>
   </section>
@@ -178,7 +178,7 @@
         <summary data-i18n="q_title">Kualitas klaster dan akurasi proyeksi per tanggal</summary>
         <div class="table-scroll">
           <table class="data" id="q-table">
-            <caption data-i18n="q_caption">Silhouette lebih tinggi dan Davies–Bouldin lebih rendah berarti klaster lebih terpisah. Dihitung dengan jarak DTW.</caption>
+            <caption data-i18n="q_caption">Silhouette lebih tinggi dan Daviesâ€“Bouldin lebih rendah berarti klaster lebih terpisah. Dihitung dengan jarak DTW.</caption>
             <thead><tr>
               <th scope="col" data-i18n="f_date">Tanggal evaluasi</th>
               <th scope="col" data-i18n="c_kind">Jenis</th>
@@ -204,10 +204,10 @@
         <h2 id="h-me" data-i18n="me_title">Cara model bekerja</h2>
       </div>
       <ol class="steps" id="steps">
-        <li class="step"><span class="step-no" aria-hidden="true">1</span><div><h3 data-i18n="me_s1">Lintasan 63 sesi</h3><p data-i18n="me_s1d">Untuk setiap saham anggota LQ45 pada tanggal evaluasi, model mengambil cumulative return dan relative volume (volume dibagi rata-rata 20 sesi) selama 63 sesi terakhir. Kedua kanal distandardisasi dengan statistik 2020–2024 dan diberi bobot sama.</p></div></li>
+        <li class="step"><span class="step-no" aria-hidden="true">1</span><div><h3 data-i18n="me_s1">Lintasan 63 sesi</h3><p data-i18n="me_s1d">Untuk setiap saham anggota LQ45 pada tanggal evaluasi, model mengambil cumulative return dan relative volume (volume dibagi rata-rata 20 sesi) selama 63 sesi terakhir. Kedua kanal distandardisasi dengan statistik 2020â€“2024 dan diberi bobot sama.</p></div></li>
         <li class="step"><span class="step-no" aria-hidden="true">2</span><div><h3 data-i18n="me_s2">Klaster rezim dengan DTW</h3><p data-i18n="me_s2d">K-Means dengan jarak Dynamic Time Warping multivariat (pergeseran maksimal 5 sesi, pusat diperbarui dengan DBA) membagi lintasan ke 3 klaster. Setiap pusat diberi label Bullish, Sideways, atau Bearish dari return akhir, kemiringan tren, dan volume saat harga naik.</p><div class="centers" id="centers"></div></div></li>
         <li class="step"><span class="step-no" aria-hidden="true">3</span><div><h3 data-i18n="me_s3">Proyeksi dari analog historis</h3><p data-i18n="me_s3d">DTW k-NN mencari lintasan masa lalu yang paling mirip dan sudah selesai 63 sesinya sebelum tanggal evaluasi. Rata-rata return analog (berbobot jarak) menjadi proyeksi, dan sebarannya menghasilkan Analog Sharpe Ratio (ASR).</p></div></li>
-        <li class="step"><span class="step-no" aria-hidden="true">4</span><div><h3 data-i18n="me_s4">Optimasi per profil</h3><p data-i18n="me_s4d">Kandidat adalah saham Bullish dengan proyeksi di atas imbal hasil kas. Agresif memaksimalkan proyeksi return, Seimbang memakai Mean–Variance (λ = 3), Konservatif meminimalkan CVaR 95%. Semua long-only dengan batas bobot per saham dan batas kas + emas.</p><p class="note" data-i18n="me_empty">Jika tidak ada saham yang lolos, profil Agresif dan Seimbang tidak bisa dibentuk karena batas kas + emasnya. Sesuai aturan backtest di notebook, dana periode itu diparkir di kas.</p></div></li>
+        <li class="step"><span class="step-no" aria-hidden="true">4</span><div><h3 data-i18n="me_s4">Optimasi per profil</h3><p data-i18n="me_s4d">Kandidat adalah saham Bullish dengan proyeksi di atas imbal hasil kas. Agresif memaksimalkan proyeksi return, Seimbang memakai Meanâ€“Variance (Î» = 3), Konservatif meminimalkan CVaR 95%. Semua long-only dengan batas bobot per saham dan batas kas + emas.</p><p class="note" data-i18n="me_empty">Jika tidak ada saham yang lolos, profil Agresif dan Seimbang tidak bisa dibentuk karena batas kas + emasnya. Sesuai aturan backtest di notebook, dana periode itu diparkir di kas.</p></div></li>
       </ol>
 
       <div class="method-grid">
@@ -248,66 +248,51 @@
 
   <!-- ===================== 5. Kuesioner SUS ===================== -->
   <section id="uat" class="band band-alt" aria-labelledby="h-uat">
-    <div class="wrap">
+    <div class="wrap sus-grid">
       <div class="section-head reveal">
         <p class="section-no">05</p>
         <h2 id="h-uat" data-i18n="uat_title">Kuesioner kegunaan (SUS)</h2>
-        <p class="lede" data-i18n="uat_lede">Setelah mencoba halaman Rekomendasi dan Rezim saham, beri penilaian untuk 10 pernyataan berikut. Butuh sekitar 2 menit.</p>
+        <p class="lede" data-i18n="uat_lede">Setelah mencoba rekomendasi dan rezim saham, beri penilaian untuk 10 pernyataan. Butuh sekitar 2 menit.</p>
         <p class="note" data-i18n="uat_source">System Usability Scale (Brooke, 1996). Pernyataan Bahasa Indonesia mengikuti adaptasi Sharfina dan Santoso (2016).</p>
       </div>
 
-      <form id="sus-form" class="sus-form card" novalidate>
-        <div class="sus-who">
-          <div class="field">
-            <label for="sus-name" data-i18n="uat_name">Nama atau kode responden (opsional)</label>
-            <input id="sus-name" name="name" type="text" autocomplete="off" maxlength="60">
-          </div>
-          <div class="field">
-            <label for="sus-role" data-i18n="uat_role">Peran</label>
-            <select id="sus-role" name="role">
-              <option value="investor" data-i18n="role_investor">Investor ritel</option>
-              <option value="dosen" data-i18n="role_lecturer">Dosen atau penguji</option>
-              <option value="mahasiswa" data-i18n="role_student">Mahasiswa</option>
-              <option value="lainnya" data-i18n="role_other">Lainnya</option>
-            </select>
-          </div>
+      <div class="sus-card card reveal" id="sus-card">
+        <div class="sus-progress" id="sus-progress">
+          <span class="sus-count" id="sus-count" aria-live="polite"></span>
+          <span class="sus-bar" aria-hidden="true"><span id="sus-bar-fill"></span></span>
         </div>
-        <p class="sus-scale-note" aria-hidden="true"><span data-i18n="uat_scale_1">1 = Sangat tidak setuju</span><span data-i18n="uat_scale_5">5 = Sangat setuju</span></p>
-        <ol class="sus-items" id="sus-items"></ol>
-        <div class="field">
-          <label for="sus-comment" data-i18n="uat_comment">Saran atau kendala (opsional)</label>
-          <textarea id="sus-comment" name="comment" rows="3" maxlength="1000"></textarea>
+        <div class="sus-stage" id="sus-stage"></div>
+        <div class="sus-nav" id="sus-nav">
+          <button type="button" class="ghost" id="sus-back" data-i18n="uat_back">Kembali</button>
+          <span class="hint sus-keys" data-i18n="uat_keys">Bisa juga tekan tombol 1 sampai 5</span>
         </div>
-        <p class="error" id="sus-err" hidden></p>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <details class="more team" id="sus-team">
+        <summary data-i18n="uat_team">Mode tim UAT: jawaban tersimpan dan unduh CSV</summary>
+        <p class="note" data-i18n="uat_saved_note">Web ini tidak punya server, jadi jawaban hanya tersimpan di browser perangkat ini. Pakai satu laptop untuk sesi UAT, lalu unduh CSV untuk diolah di Excel.</p>
+        <div id="sus-summary"></div>
+        <div class="table-scroll">
+          <table class="data" id="sus-table">
+            <caption class="sr" data-i18n="uat_saved">Jawaban tersimpan di perangkat ini</caption>
+            <thead><tr>
+              <th scope="col">#</th>
+              <th scope="col" data-i18n="uat_col_time">Waktu</th>
+              <th scope="col" data-i18n="uat_col_who">Responden</th>
+              <th scope="col" data-i18n="uat_role">Peran</th>
+              <th scope="col" class="num" data-i18n="uat_col_score">Skor SUS</th>
+              <th scope="col"><span class="sr" data-i18n="uat_col_action">Aksi</span></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <div class="sus-actions">
-          <button type="submit" class="primary" data-i18n="uat_submit">Simpan jawaban</button>
-          <button type="reset" class="ghost" data-i18n="uat_reset">Kosongkan formulir</button>
+          <button type="button" class="ghost" id="sus-csv" data-i18n="uat_csv">Unduh CSV</button>
+          <button type="button" class="ghost" id="sus-clear" data-i18n="uat_clear">Hapus semua jawaban</button>
         </div>
-      </form>
-
-      <div id="sus-result" class="sus-result" aria-live="polite"></div>
-
-      <h3 data-i18n="uat_saved">Jawaban tersimpan di perangkat ini</h3>
-      <p class="note" data-i18n="uat_saved_note">Web ini tidak punya server, jadi jawaban hanya tersimpan di browser perangkat ini. Pakai satu laptop untuk sesi UAT, lalu unduh CSV untuk diolah di Excel.</p>
-      <div id="sus-summary"></div>
-      <div class="table-scroll">
-        <table class="data" id="sus-table">
-          <caption class="sr" data-i18n="uat_saved">Jawaban tersimpan di perangkat ini</caption>
-          <thead><tr>
-            <th scope="col">#</th>
-            <th scope="col" data-i18n="uat_col_time">Waktu</th>
-            <th scope="col" data-i18n="uat_col_who">Responden</th>
-            <th scope="col" data-i18n="uat_role">Peran</th>
-            <th scope="col" class="num" data-i18n="uat_col_score">Skor SUS</th>
-            <th scope="col"><span class="sr" data-i18n="uat_col_action">Aksi</span></th>
-          </tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div class="sus-actions">
-        <button type="button" class="ghost" id="sus-csv" data-i18n="uat_csv">Unduh CSV</button>
-        <button type="button" class="ghost" id="sus-clear" data-i18n="uat_clear">Hapus semua jawaban</button>
-      </div>
+      </details>
     </div>
   </section>
 </main>

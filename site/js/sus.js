@@ -2,6 +2,8 @@ import { getLang, locale } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const KEY = "sus-responses";
+const N = 10;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 // Pernyataan ganjil bernada positif, genap bernada negatif (urutan asli SUS).
 const ITEMS = {
@@ -34,11 +36,20 @@ const ITEMS = {
 const TXT = {
   id: {
     scale: ["Sangat tidak setuju", "Tidak setuju", "Netral", "Setuju", "Sangat setuju"],
-    missing: (list) => `Pernyataan nomor ${list} belum dijawab.`,
+    count: (i) => `Pertanyaan ${i} dari ${N}`,
+    count_final: "Terakhir",
+    count_done: "Selesai",
+    final_title: "Hampir selesai. Siapa yang mengisi?",
+    name: "Nama atau kode responden (opsional)",
+    role: "Peran",
+    comment: "Saran atau kendala (opsional)",
+    save: "Simpan jawaban",
     score_title: "Skor SUS Anda",
     above: "Di atas rata-rata acuan 68 (Sauro, 2011).",
     below: "Di bawah rata-rata acuan 68 (Sauro, 2011).",
-    thanks: "Jawaban tersimpan. Terima kasih. Formulir sudah dikosongkan untuk responden berikutnya.",
+    avg: "rata-rata 68",
+    thanks: "Jawaban tersimpan. Terima kasih.",
+    next: "Isi untuk responden berikutnya",
     empty: "Belum ada jawaban di perangkat ini.",
     summary: (n) => `rata-rata skor SUS dari ${n} responden`,
     anon: "Tanpa nama",
@@ -50,11 +61,20 @@ const TXT = {
   },
   en: {
     scale: ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"],
-    missing: (list) => `Statement ${list} has not been answered.`,
+    count: (i) => `Question ${i} of ${N}`,
+    count_final: "Last step",
+    count_done: "Done",
+    final_title: "Almost done. Who is answering?",
+    name: "Name or respondent code (optional)",
+    role: "Role",
+    comment: "Suggestions or problems (optional)",
+    save: "Save answers",
     score_title: "Your SUS score",
     above: "Above the reference average of 68 (Sauro, 2011).",
     below: "Below the reference average of 68 (Sauro, 2011).",
-    thanks: "Answer saved. Thank you. The form has been cleared for the next respondent.",
+    avg: "average 68",
+    thanks: "Answer saved. Thank you.",
+    next: "Start for the next respondent",
     empty: "No answers on this device yet.",
     summary: (n) => `mean SUS score from ${n} respondents`,
     anon: "Anonymous",
@@ -68,6 +88,11 @@ const TXT = {
 
 const tx = () => TXT[getLang()];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (v) => v.toLocaleString(locale(), { maximumFractionDigits: 1 });
+
+// step: 0..9 = pertanyaan, 10 = data responden, 11 = hasil
+const s = { step: 0, answers: Array(N).fill(0), name: "", role: "investor", comment: "", score: null };
+let advanceTimer;
 
 export function susScore(answers) {
   // Butir ganjil: nilai - 1. Butir genap: 5 - nilai. Jumlah dikali 2,5.
@@ -82,25 +107,150 @@ function save(list) {
   localStorage.setItem(KEY, JSON.stringify(list));
 }
 
-function fmt(v) {
-  return v.toLocaleString(locale(), { maximumFractionDigits: 1 });
-}
-
-function renderItems() {
-  const keep = readAnswers();
-  const scale = tx().scale;
-  $("#sus-items").innerHTML = ITEMS[getLang()].map((text, i) => `<li>
-    <fieldset class="sus-q" id="sus-q${i}">
-      <legend>${esc(text)}</legend>
-      <div class="sus-scale">
-        ${scale.map((label, j) => `<label><input type="radio" name="s${i}" value="${j + 1}"${keep[i] === j + 1 ? " checked" : ""}>
-          <span class="sus-n">${j + 1}</span><span class="sus-l">${esc(label)}</span></label>`).join("")}
+function stageHTML() {
+  const t = tx();
+  if (s.step < N) {
+    const i = s.step;
+    return `<fieldset class="sus-q" id="sus-q" tabindex="-1">
+      <legend>${esc(ITEMS[getLang()][i])}</legend>
+      <div class="sus-opts">
+        ${t.scale.map((label, j) => `<label class="sus-opt"><input type="radio" name="sus-a" value="${j + 1}"${s.answers[i] === j + 1 ? " checked" : ""}>
+          <span class="n">${j + 1}</span><span class="l">${esc(label)}</span></label>`).join("")}
+      </div></fieldset>`;
+  }
+  if (s.step === N) {
+    return `<form class="sus-form-final" id="sus-final" novalidate>
+      <h3 class="sus-final-title">${t.final_title}</h3>
+      <div class="two">
+        <div class="field"><label for="sus-name">${t.name}</label><input id="sus-name" type="text" autocomplete="off" maxlength="60" value="${esc(s.name)}"></div>
+        <div class="field"><label for="sus-role">${t.role}</label><select id="sus-role">
+          ${Object.entries(t.roles).map(([k, v]) => `<option value="${k}"${s.role === k ? " selected" : ""}>${esc(v)}</option>`).join("")}
+        </select></div>
       </div>
-    </fieldset></li>`).join("");
+      <div class="field"><label for="sus-comment">${t.comment}</label><textarea id="sus-comment" rows="3" maxlength="1000">${esc(s.comment)}</textarea></div>
+      <p class="error" id="sus-err" hidden></p>
+      <div><button type="submit" class="primary">${t.save}</button></div>
+    </form>`;
+  }
+  const above = s.score >= 68;
+  return `<div class="sus-result-view">
+    <p class="hint">${t.score_title}</p>
+    <p class="big-number" id="sus-score-num">0</p>
+    <div class="gauge" role="img" aria-label="${fmt(s.score)} / 100">
+      <span class="fill" id="sus-gauge-fill"></span>
+      <span class="avg" style="left:68%"><span>${t.avg}</span></span>
+      <span class="ticks" aria-hidden="true"><span>0</span><span>50</span><span>100</span></span>
+    </div>
+    <p>${above ? t.above : t.below}</p>
+    <p class="note">${t.thanks}</p>
+    <button type="button" class="primary" id="sus-again">${t.next}</button>
+  </div>`;
 }
 
-function readAnswers() {
-  return ITEMS.id.map((_, i) => Number(document.querySelector(`#sus-form input[name="s${i}"]:checked`)?.value || 0));
+function renderChrome() {
+  const t = tx();
+  const answered = s.answers.filter(Boolean).length;
+  $("#sus-count").textContent = s.step < N ? t.count(s.step + 1) : s.step === N ? t.count_final : t.count_done;
+  $("#sus-bar-fill").style.width = `${(s.step >= N ? 1 : answered / N) * 100}%`;
+  $("#sus-back").hidden = s.step === 0 || s.step > N;
+  $("#sus-nav").hidden = s.step > N;
+  document.querySelector(".sus-keys").hidden = s.step >= N;
+}
+
+function wireStage() {
+  if (s.step < N) {
+    for (const input of document.querySelectorAll('#sus-q input[name="sus-a"]')) {
+      input.addEventListener("change", () => choose(Number(input.value)));
+    }
+  } else if (s.step === N) {
+    $("#sus-name").addEventListener("input", (e) => { s.name = e.target.value; });
+    $("#sus-role").addEventListener("change", (e) => { s.role = e.target.value; });
+    $("#sus-comment").addEventListener("input", (e) => { s.comment = e.target.value; });
+    $("#sus-final").addEventListener("submit", submit);
+  } else {
+    $("#sus-again").addEventListener("click", restart);
+    countScore();
+  }
+}
+
+// dir: 1 maju, -1 mundur, 0 tanpa animasi
+function go(step, dir = 1, focus = true) {
+  clearTimeout(advanceTimer);
+  const stage = $("#sus-stage");
+  const swap = () => {
+    s.step = step;
+    stage.innerHTML = stageHTML();
+    renderChrome();
+    wireStage();
+    if (focus) {
+      // Fokus ke pertanyaan, bukan ke pilihan pertama, agar tidak terlihat sudah terpilih.
+      const target = stage.querySelector("input:checked") || stage.querySelector("#sus-q, #sus-name, #sus-again");
+      target?.focus({ preventScroll: true });
+    }
+  };
+  if (!dir || reduced.matches || !stage.firstElementChild) { swap(); return; }
+  const out = stage.firstElementChild.animate(
+    [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-40 * dir}px)` }],
+    { duration: 180, easing: "ease-in", fill: "forwards" });
+  out.onfinish = () => {
+    swap();
+    stage.firstElementChild?.animate(
+      [{ opacity: 0, transform: `translateX(${40 * dir}px)` }, { opacity: 1, transform: "none" }],
+      { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" });
+  };
+}
+
+function choose(v) {
+  s.answers[s.step] = v;
+  const r = document.querySelector(`#sus-q input[value="${v}"]`);
+  if (r) r.checked = true;
+  renderChrome();
+  // Jeda singkat agar pilihan terlihat sebelum pindah.
+  clearTimeout(advanceTimer);
+  advanceTimer = setTimeout(() => go(s.step + 1, 1), reduced.matches ? 0 : 260);
+}
+
+function countScore() {
+  const num = $("#sus-score-num");
+  const fill = $("#sus-gauge-fill");
+  const to = s.score;
+  requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${to}%`; }));
+  if (reduced.matches) { num.textContent = fmt(to); return; }
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / 1200);
+    num.textContent = fmt(Math.round(to * (1 - Math.pow(1 - p, 3)) * 2) / 2);
+    if (p < 1) requestAnimationFrame(step); else num.textContent = fmt(to);
+  };
+  requestAnimationFrame(step);
+}
+
+function submit(e) {
+  e.preventDefault();
+  const missing = s.answers.findIndex((v) => !v);
+  if (missing >= 0) { go(missing, -1); return; }
+  s.score = susScore(s.answers);
+  const record = {
+    time: new Date().toISOString(), name: s.name.trim(), role: s.role,
+    answers: [...s.answers], score: s.score, comment: s.comment.trim(),
+  };
+  try {
+    save([...load(), record]);
+  } catch {
+    const err = $("#sus-err");
+    err.textContent = tx().storage_err;
+    err.hidden = false;
+    return;
+  }
+  renderSaved();
+  go(N + 1, 1);
+}
+
+function restart() {
+  // Peran dipertahankan karena satu sesi UAT biasanya berisi satu kelompok responden.
+  s.answers = Array(N).fill(0);
+  s.name = ""; s.comment = ""; s.score = null;
+  go(0, 1);
 }
 
 function renderSaved() {
@@ -130,8 +280,8 @@ function renderSaved() {
 }
 
 function csvCell(v) {
-  const s = String(v ?? "");
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const str = String(v ?? "");
+  return /[",\n;]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 function downloadCsv() {
@@ -142,9 +292,9 @@ function downloadCsv() {
   const csv = "\ufeff" + [head, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
-  a.href = url;
   const now = new Date();
   const stamp = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  a.href = url;
   a.download = `sus-lq45-${stamp}.csv`;
   document.body.appendChild(a);
   a.click();
@@ -153,63 +303,26 @@ function downloadCsv() {
 }
 
 export function rerenderSus() {
-  renderItems();
+  // Dipanggil saat bahasa berganti: gambar ulang langkah yang sama tanpa animasi.
+  go(s.step, 0, false);
   renderSaved();
 }
 
 export function initSus() {
-  const form = $("#sus-form");
-  const err = $("#sus-err");
+  $("#sus-back").addEventListener("click", () => go(Math.max(0, s.step - 1), -1));
 
-  form.addEventListener("change", (e) => {
-    const q = e.target.closest(".sus-q");
-    if (q) q.removeAttribute("aria-invalid");
-    if (!readAnswers().includes(0)) err.hidden = true;
-  });
-
-  form.addEventListener("reset", () => {
-    err.hidden = true;
-    $("#sus-result").innerHTML = "";
-    document.querySelectorAll(".sus-q").forEach((q) => q.removeAttribute("aria-invalid"));
-  });
-
-  form.addEventListener("submit", (e) => {
+  // Tombol 1-5 memilih jawaban saat fokus ada di kartu atau tidak ada di kolom isian.
+  document.addEventListener("keydown", (e) => {
+    if (s.step >= N || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!/^[1-5]$/.test(e.key)) return;
+    const a = document.activeElement;
+    const typing = a && (a.matches("input[type=text], input[type=search], input[inputmode], textarea, select"));
+    if (typing) return;
+    const card = $("#sus-card").getBoundingClientRect();
+    const onScreen = card.top < innerHeight * 0.8 && card.bottom > innerHeight * 0.2;
+    if (!onScreen && !$("#sus-card").contains(a)) return;
     e.preventDefault();
-    const t = tx();
-    const answers = readAnswers();
-    const missing = answers.map((v, i) => (v ? null : i + 1)).filter(Boolean);
-    document.querySelectorAll(".sus-q").forEach((q, i) => q.toggleAttribute("aria-invalid", !answers[i]));
-    if (missing.length) {
-      err.textContent = t.missing(missing.join(", "));
-      err.hidden = false;
-      document.querySelector(`#sus-q${missing[0] - 1} input`).focus();
-      return;
-    }
-    const score = susScore(answers);
-    const record = {
-      time: new Date().toISOString(),
-      name: $("#sus-name").value.trim(),
-      role: $("#sus-role").value,
-      answers, score,
-      comment: $("#sus-comment").value.trim(),
-    };
-    try {
-      save([...load(), record]);
-    } catch {
-      err.textContent = t.storage_err;
-      err.hidden = false;
-      return;
-    }
-    const role = $("#sus-role").value;
-    form.reset();
-    $("#sus-role").value = role;
-    $("#sus-result").innerHTML = `<div class="sus-score">
-      <p class="hint">${t.score_title}</p>
-      <p class="big-number">${fmt(score)}</p>
-      <p>${score >= 68 ? t.above : t.below}</p>
-      <p class="note">${t.thanks}</p></div>`;
-    renderSaved();
-    $("#sus-result").scrollIntoView({ block: "nearest" });
+    choose(Number(e.key));
   });
 
   $("#sus-table tbody").addEventListener("click", (e) => {
@@ -220,7 +333,6 @@ export function initSus() {
     save(list);
     renderSaved();
   });
-
   $("#sus-csv").addEventListener("click", downloadCsv);
   $("#sus-clear").addEventListener("click", () => {
     const n = load().length;
@@ -229,5 +341,6 @@ export function initSus() {
     renderSaved();
   });
 
-  rerenderSus();
+  go(0, 0, false);
+  renderSaved();
 }
